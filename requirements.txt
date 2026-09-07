@@ -7,3 +7,6 @@ Pillow>=10.2.0
 tzdata==2024.1
 pytz==2024.1
 sendgrid==6.11.0
+Flask==3.1.2
+flask_cors==6.0.1
+gunicorn==23.0.0

@@ -11,6 +11,18 @@ services:
       - .:/app
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000
 
+  operations:
+    build: .
+    container_name: fiberpro_operations
+    restart: always
+    expose:
+      - "5000"
+    env_file:
+      - .env
+    volumes:
+      - .:/app
+    command: gunicorn --bind 0.0.0.0:5000 --workers 2 --access-logfile - app.legacy_api:app
+
   nginx:
     image: nginx:alpine
     container_name: fiberpro_nginx
@@ -24,6 +36,7 @@ services:
       - ./certbot/www:/var/www/certbot:ro
     depends_on:
       - api
+      - operations
 
   certbot:
     image: certbot/certbot
