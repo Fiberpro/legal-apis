@@ -5,6 +5,7 @@ from typing import Optional
 from email.message import EmailMessage
 from fastapi import Body, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+#comentario
 
 from app.core.odoo_client import (clean_base64, attach_bytes, attach_file_bypass_external, detect_name_type_from_base64, odoo, odoo_2,
                                   resolve_many2one_value, send_smtp_email, settings as odoo_settings, validate_date)
