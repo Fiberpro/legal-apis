@@ -3,9 +3,8 @@ import logging
 import os
 from typing import Optional
 from email.message import EmailMessage
-from fastapi import Body, FastAPI, HTTPException, Query
+from fastapi import Body, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-#comentario
 
 from app.core.odoo_client import (clean_base64, attach_bytes, attach_file_bypass_external, detect_name_type_from_base64, odoo, odoo_2,
                                   resolve_many2one_value, send_smtp_email, settings as odoo_settings, validate_date)
@@ -25,6 +24,32 @@ app = FastAPI(title="API Legal - FiberPro", version="2.1.0")
 logger = logging.getLogger("api_legal")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True,
                    allow_methods=["*"], allow_headers=["*"])
+
+@app.middleware("http")
+async def log_canete_preflight(request: Request, call_next):
+    if request.url.path == "/api/libroreclamaciones/canete" and request.method == "OPTIONS":
+        origin = request.headers.get("origin")
+        requested_method = request.headers.get("access-control-request-method")
+        try:
+            response = await call_next(request)
+        except Exception:
+            logger.exception(
+                "Error procesando preflight de Cañete (origin=%s, requested_method=%s)",
+                origin,
+                requested_method,
+            )
+            raise
+
+        logger.info(
+            "Preflight de Cañete: origin=%s, requested_method=%s, status=%s, allow_origin=%s",
+            origin,
+            requested_method,
+            response.status_code,
+            response.headers.get("access-control-allow-origin"),
+        )
+        return response
+
+    return await call_next(request)
 
 def require(data, fields):
     """Valida que los campos requeridos existan en el payload y no estén vacíos."""
@@ -462,7 +487,69 @@ def crear_libro_maxpro(data: dict = Body(...)):
     finally:
         if pdf_path and os.path.exists(pdf_path):
             os.unlink(pdf_path)
-            
+
+@app.post("/api/libroreclamaciones/canete")
+def crear_libro_mpcanete(data: dict = Body(...)):
+    stage = "validación del payload"
+    try:
+        payload = libro_data(data)
+
+        # Extraer el archivo base64 antes de enviar el payload a Odoo
+        archivo_b64 = payload.get("pruebas")
+
+        stage = "resolución de campos de Odoo"
+        for field in ("departamento", "provincias", "distrito", "materia_reclamo"):
+            payload[field] = resolve_many2one_value(odoo_2, "indecopicanete.complaints", field, payload.get(field))
+
+        stage = "consulta de campos de Odoo"
+        fields_info = odoo_2.execute_kw("indecopicanete.complaints", "fields_get", [], {"attributes": ["type"]})
+        odoo_fields = set(fields_info.keys())
+        p, _ = build_odoo_payload(payload, "indecopicanete.complaints", odoo_fields)
+
+        # Remover 'pruebas' del payload para adjuntarlo manualmente con bypass_external
+        if "pruebas" in p:
+            del p["pruebas"]
+
+        stage = "creación del reclamo en Odoo"
+        ticket_id = odoo_2.execute_kw("indecopicanete.complaints", "create", [p])
+        stage = "lectura del reclamo creado en Odoo"
+        result = odoo_2.execute_kw("indecopicanete.complaints", "read", [[ticket_id]], {"fields": ["name"]})
+        ticket_name = result[0].get("name", str(ticket_id)) if result else str(ticket_id)
+
+        # Guardar archivo en Odoo MaxPro (odoo_2) usando bypass de storage externo
+        if archivo_b64:
+            stage = "adjunto del archivo de pruebas en Odoo"
+            success = attach_file_bypass_external(
+                client=odoo_2,
+                model="indecopicanete.complaints",
+                record_id=ticket_id,
+                field="pruebas",
+                base64_data=archivo_b64
+            )
+            if success:
+                logger.info("✅ Archivo adjuntado correctamente a Odoo MaxPro")
+            else:
+                logger.warning("⚠️ No se pudo adjuntar el archivo a Odoo MaxPro")
+
+        return {"success": True, "ticket_id": ticket_name, "message": "Libro de reclamacion registrado correctamente."}
+    except HTTPException as exc:
+        logger.warning(
+            "Solicitud de libro de Cañete rechazada: stage=%s, status=%s",
+            stage,
+            exc.status_code,
+        )
+        raise
+    except ValueError as exc:
+        logger.warning(
+            "Dato inválido en libro de Cañete: stage=%s, error_type=%s",
+            stage,
+            type(exc).__name__,
+        )
+        raise HTTPException(400, str(exc)) from exc
+    except Exception as exc:
+        logger.exception("Error procesando libro de Cañete: stage=%s", stage)
+        raise HTTPException(500, str(exc)) from exc
+
 @app.post("/api/enviar_pdf")
 def enviar_pdf(data: dict = Body(...)):
     return enviar_constancia(data, False)

@@ -412,6 +412,7 @@ FIELD_MAPS: Dict[str, Dict[str, str]] = {
     "quejasfp": QUEJA_MAP,
     "apelacionfp": APELACION_MAP,
     "indecopi.complaints": INDECOPI_MAP,
+    "indecopicanete.complaints": INDECOPI_MAP,
 }
 
 # -----------------------------------------------------------------------------
