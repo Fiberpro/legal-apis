@@ -5,3 +5,6 @@ __pycache__/
 certbot/
 private_key.json
 ngrok.exe
+secrets/
+*.bak*
+*.gmail
