@@ -1,6 +1,6 @@
 """
 Envío de correos vía Gmail API (Google Workspace) con service account
-y delegación de todo el dominio. Reemplaza a SendGrid en legal-apis.
+y delegación de todo el dominio para FiberPro.
 
 Por qué Gmail API: va por HTTPS (443), DigitalOcean no la bloquea
 (solo bloquea SMTP saliente). No usa contraseñas: solo el JSON de la
@@ -42,7 +42,6 @@ Attachment = Union[str, Tuple[str, bytes], Tuple[str, bytes, str]]
 
 _sessions: dict = {}
 
-
 def _session(sender: str, sa_file: str) -> AuthorizedSession:
     """Sesión autenticada que actúa en nombre de `sender` (cacheada por remitente)."""
     key = (sender, sa_file)
@@ -53,14 +52,12 @@ def _session(sender: str, sa_file: str) -> AuthorizedSession:
         _sessions[key] = AuthorizedSession(creds)
     return _sessions[key]
 
-
 def _as_list(value: Optional[Union[str, Iterable[str]]]) -> list:
     if not value:
         return []
     if isinstance(value, str):
         return [v.strip() for v in value.split(",") if v.strip()]
     return [v for v in value if v]
-
 
 def send_gmail(
     to: Union[str, Sequence[str]],
@@ -134,7 +131,6 @@ def send_gmail(
         to_list, cc_list, resp.json().get("id"),
     )
     return True
-
 
 if __name__ == "__main__":
     # Prueba manual:

@@ -187,7 +187,7 @@ def attach_bytes(email_message: EmailMessage, filename: str, content_type: str, 
 
 def send_smtp_email(message: EmailMessage, recipients: List[str], username: str, password: str):
     """
-    Envía un correo electrónico utilizando smtplib (fallback en caso de no usar SendGrid).
+    Envía un correo electrónico utilizando SMTP.
     """
     try:
         with smtplib.SMTP(settings.MAIL_SERVER, settings.MAIL_PORT) as server:

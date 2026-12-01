@@ -189,7 +189,7 @@ def process_legal_ticket(data: dict, model: str, tipo_label: str):
             error_pdf = str(exc)
             logger.exception("Error generando PDF para %s %s", tipo_label, ticket_name)
         
-        #─── 5. ENVIAR CORREO (SendGrid) ───
+        #─── 5. ENVIAR CORREO (Gmail API) ───
         if pdf_sent and pdf_path:
             try:
                 recipient = (data.get("correo") or "").strip()
@@ -225,7 +225,7 @@ def process_legal_ticket(data: dict, model: str, tipo_label: str):
                     )
                     
                     if not email_sent:
-                        error_email = "Fallo en el envío vía SendGrid (ver logs)"
+                        error_email = "Fallo en el envío vía Gmail API (ver logs)"
             except Exception as exc:
                 error_email = str(exc)
                 logger.exception("Error enviando correo para %s %s", tipo_label, ticket_name)
@@ -475,9 +475,19 @@ def crear_libro_maxpro(data: dict = Body(...)):
         
         # Enviar correos (usuario y copia admin) usando el servicio exclusivo de MaxPro
         from app.services import send_maxpro_legal_email
-        send_maxpro_legal_email(ticket_name, data, pdf_path)
-        
-        return {"success": True, "ticket_id": ticket_name, "message": "Libro de reclamacion registrado correctamente."}
+        email_sent = send_maxpro_legal_email(ticket_name, data, pdf_path)
+
+        response = {
+            "success": True,
+            "ticket_id": ticket_name,
+            "email_sent": email_sent,
+            "message": (
+                "Libro de reclamacion registrado correctamente."
+                if email_sent
+                else "Libro registrado, pero no se pudo enviar el correo."
+            ),
+        }
+        return response
     except HTTPException:
         raise
     except ValueError as exc:
