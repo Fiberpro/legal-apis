@@ -19,14 +19,7 @@ SEND_URL = "https://gmail.googleapis.com/gmail/v1/users/me/messages/send"
 SENDER_NAME = "MAXPRO - Libro de Reclamaciones"
 
 MAXPRO_GMAIL_SENDER = os.getenv("MAXPRO_GMAIL_SENDER", "reclamos@maxpro.com.pe").strip()
-DEFAULT_MAXPRO_GMAIL_SA_FILE = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-    "secrets",
-    "maxpro-gmail-sa.json",
-)
-MAXPRO_GMAIL_SA_FILE = os.getenv(
-    "MAXPRO_GMAIL_SA_FILE", DEFAULT_MAXPRO_GMAIL_SA_FILE
-).strip()
+MAXPRO_GMAIL_SA_FILE = os.getenv("MAXPRO_GMAIL_SA_FILE", "/app/secrets/maxpro-gmail-sa.json").strip()
 
 Attachment = Union[str, Tuple[str, bytes], Tuple[str, bytes, str]]
 
